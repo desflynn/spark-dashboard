@@ -7,7 +7,7 @@ import { AreaSparkline } from '@/components/charts/AreaSparkline'
 import { Sparkline } from '@/components/charts/Sparkline'
 import { aggregateEngines } from '@/lib/engineAggregate'
 import { engineKey, findEngineByKey, gpuIndexOf, snapshotGpus } from '@/lib/identity'
-import { engineDisplayOverride, orderEnginesForDisplay } from '@/lib/engineDisplay'
+import { engineDisplayLabel, orderEnginesForDisplay } from '@/lib/engineDisplay'
 import { formatCompactTokens, formatGiB, formatMhz, fmtInt } from '@/lib/format'
 import { THRESHOLDS } from '@/lib/theme'
 import { useSloSettings } from '@/hooks/useSloSettings'
@@ -1057,7 +1057,7 @@ export function Dashboard({
               return (
                 <ModelRow
                   key={key}
-                  name={engineDisplayOverride(engine) ?? engine.model?.name ?? key}
+                  name={engineDisplayLabel(engine)}
                   meta={metaParts.join(' · ')}
                   pp={fmtOptional(ppMeanE)}
                   tg={fmtOptional(tgMeanE)}

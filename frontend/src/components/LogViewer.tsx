@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useMemo } from 'react'
 import { findEngineByEndpoint } from '../lib/identity'
+import { engineDisplayLabel, engineDisplayOverride } from '../lib/engineDisplay'
 import { formatRate } from '../lib/format'
 import type { EngineSnapshot } from '../types/metrics'
 
@@ -68,8 +69,12 @@ export function LogViewer({ engines = [], selectedEndpoint = null, onExpandChang
   const streamedEngine = selectedEngine ?? (
     targetEndpoint ? findEngineByEndpoint(engines, targetEndpoint) : undefined
   )
+  // An engine with no model at all is identified by its whole endpoint here, not
+  // by a port: the header names the container the socket streams.
   const scopeLabel = streamedEngine
-    ? (streamedEngine.model?.name ?? streamedEngine.endpoint)
+    ? (streamedEngine.model || engineDisplayOverride(streamedEngine)
+        ? engineDisplayLabel(streamedEngine)
+        : streamedEngine.endpoint)
     : 'no engine'
 
   // Live rate stats on the header; empty when the caller did not send them.

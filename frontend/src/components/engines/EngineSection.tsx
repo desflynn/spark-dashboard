@@ -20,7 +20,7 @@ import {
 import { aggregateEngines, groupRunningByProvider } from '@/lib/engineAggregate'
 import { engineDisplayName, formatGpuIndexes } from '@/lib/format'
 import { engineKey, findEngineByKey } from '@/lib/identity'
-import { engineDisplayOverride, orderEnginesForDisplay } from '@/lib/engineDisplay'
+import { engineDisplayLabel, orderEnginesForDisplay } from '@/lib/engineDisplay'
 import { getProviderLogo } from '@/lib/providerLogo'
 import { useTabRotation } from '@/hooks/useTabRotation'
 import type { EngineSnapshot, EngineType, DeploymentMode } from '@/types/metrics'
@@ -335,7 +335,7 @@ export function EngineSection({
 
   const headerTitle = isGlobal
     ? 'All Engines'
-    : (activeEngine && engineDisplayOverride(activeEngine)) ?? activeEngine?.model?.name ?? 'No Model Loaded'
+    : (activeEngine ? engineDisplayLabel(activeEngine) : 'No Model Loaded')
 
   const headerProviderLogo = !isGlobal ? getProviderLogo(activeEngine?.model?.name) : null
 

@@ -6,37 +6,15 @@ import { ConfigurationNotices } from './components/ConfigurationNotices'
 import { Dashboard } from './components/views/Dashboard'
 import { LogViewer } from './components/LogViewer'
 import { engineKey, findEngineByKey } from './lib/identity'
-import { engineDisplayOverride, orderEnginesForDisplay } from './lib/engineDisplay'
+import { engineDisplayLabel, orderEnginesForDisplay } from './lib/engineDisplay'
 import type { EngineSnapshot } from './types/metrics'
 import type { GpuEvent, InferenceRequest } from './types/events'
 
-/** Strip the "organization/" prefix from a HuggingFace-style model id so only
- *  the model name shows (e.g. "Qwen/Qwen2.5-7B-Instruct" -> "Qwen2.5-7B-Instruct"). */
-function modelBaseName(name: string): string {
-  const slash = name.lastIndexOf('/')
-  return slash >= 0 ? name.slice(slash + 1) : name
-}
-
-/** Pull ":port" from an endpoint URL — the fallback label when an engine has
- *  no model of its own. Mirrors the engine-tab shortening. */
-function portFallback(endpoint: string): string {
-  try {
-    const url = new URL(endpoint)
-    return url.port ? `:${url.port}` : ''
-  } catch {
-    const match = endpoint.match(/:(\d+)(?:\/|$)/)
-    return match ? `:${match[1]}` : ''
-  }
-}
-
-/** Label for a model tab chip: the model's short name, or its endpoint port
- *  when the engine has no model. */
+/** The active-tab subline and the chip use the same resolver as the rest of the
+ *  UI, so a seat can never show a raw checkpoint id here while the engine
+ *  header shows a label. */
 function chipLabel(engine: EngineSnapshot): string {
-  const override = engineDisplayOverride(engine)
-  if (override) return override
-  const name = engine.model?.name
-  if (name) return modelBaseName(name)
-  return portFallback(engine.endpoint) || engine.endpoint
+  return engineDisplayLabel(engine)
 }
 
 /** Left-hand subline under the SPARK wordmark. */
