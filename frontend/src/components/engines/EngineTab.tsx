@@ -1,6 +1,7 @@
 import { TabsTrigger } from '@/components/ui/tabs'
 import { engineDisplayName } from '@/lib/format'
 import { engineKey } from '@/lib/identity'
+import { engineDisplayLabel } from '@/lib/engineDisplay'
 import { getProviderLogo } from '@/lib/providerLogo'
 import type { EngineSnapshot } from '@/types/metrics'
 
@@ -14,26 +15,6 @@ interface EngineTabProps {
   showCountdown?: boolean
 }
 
-/**
- * Strip the "organization/" prefix from a HuggingFace-style id so only the
- * model name itself shows (e.g. "Qwen/Qwen2.5-7B-Instruct" -> "Qwen2.5-7B-Instruct").
- * No length cap — let CSS handle ellipsis when the tab row is too narrow.
- */
-function shortenModelName(name: string): string {
-  return name.includes('/') ? name.slice(name.lastIndexOf('/') + 1) : name
-}
-
-/** Pull ":port" from an endpoint URL. Returns null if parsing fails. */
-function portFromEndpoint(endpoint: string): string | null {
-  try {
-    const url = new URL(endpoint)
-    return url.port ? `:${url.port}` : null
-  } catch {
-    const match = endpoint.match(/:(\d+)(?:\/|$)/)
-    return match ? `:${match[1]}` : null
-  }
-}
-
 export function EngineTab({ engine, cycle, intervalMs, showCountdown }: EngineTabProps) {
   const displayName = engineDisplayName(engine.engine_type)
   const statusLabel = engine.status.type === 'Error'
@@ -43,9 +24,7 @@ export function EngineTab({ engine, cycle, intervalMs, showCountdown }: EngineTa
   const isDocker = engine.deployment_mode === 'Docker'
   const modeLabel = isDocker ? 'Docker' : 'Direct'
 
-  const instanceLabel = engine.model?.name
-    ? shortenModelName(engine.model.name)
-    : portFromEndpoint(engine.endpoint) ?? displayName
+  const instanceLabel = engineDisplayLabel(engine)
 
   const providerLogo = getProviderLogo(engine.model?.name)
 
@@ -76,7 +55,7 @@ export function EngineTab({ engine, cycle, intervalMs, showCountdown }: EngineTa
         className={`text-xs font-semibold tracking-tight leading-none truncate min-w-0 ${
           isStopped ? 'text-zinc-600' : 'text-zinc-200'
         }`}
-        title={engine.model?.name ?? engine.endpoint}
+        title={engineDisplayLabel(engine)}
       >
         {instanceLabel}
       </span>
