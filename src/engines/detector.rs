@@ -27,8 +27,14 @@ pub struct DetectedEngine {
 }
 
 /// Known engine binaries and their default ports.
-const ENGINE_BINARIES: &[(&str, EngineType, &str)] =
-    &[("vllm", EngineType::Vllm, "http://localhost:8000")];
+const ENGINE_BINARIES: &[(&str, EngineType, &str)] = &[
+    ("vllm", EngineType::Vllm, "http://localhost:8000"),
+    (
+        "infernix-serve",
+        EngineType::Infernix,
+        "http://localhost:8000",
+    ),
+];
 
 // ---------------------------------------------------------------------------
 // Public detection entry point
@@ -122,7 +128,9 @@ fn detect_by_process(sys: &sysinfo::System) -> Vec<DetectedEngine> {
         // Also check all processes for vllm in their command-line args.
         // Covers: `python3 /usr/local/bin/vllm serve ...`  (Docker host-networking)
         //         `python -m vllm.entrypoints.openai.api_server ...`
-        if procs.is_empty() {
+        if *engine_type == EngineType::Infernix {
+            procs.retain(|p| p.name() == OsStr::new(binary));
+        } else if procs.is_empty() {
             let vllm_procs: Vec<_> = sys
                 .processes()
                 .values()
@@ -275,16 +283,24 @@ fn parse_model_from_args(args: &[OsString]) -> Option<String> {
         .filter_map(|a| a.to_str().map(String::from))
         .collect();
 
-    // First pass: explicit --model flag.
+    let model_flag = if args
+        .first()
+        .is_some_and(|s| std::path::Path::new(s).file_name() == Some(OsStr::new("infernix-serve")))
+    {
+        "--model-id"
+    } else {
+        "--model"
+    };
+    let prefix = format!("{model_flag}=");
     let mut i = 0;
     while i < args.len() {
-        if args[i] == "--model" {
+        if args[i] == model_flag {
             if let Some(val) = args.get(i + 1) {
                 if !val.is_empty() && !val.starts_with('-') {
                     return Some(val.clone());
                 }
             }
-        } else if let Some(val) = args[i].strip_prefix("--model=") {
+        } else if let Some(val) = args[i].strip_prefix(&prefix) {
             if !val.is_empty() {
                 return Some(val.to_string());
             }
@@ -612,7 +628,7 @@ async fn probe_engine(client: &reqwest::Client, candidate: &DetectedEngine) -> b
     let timeout = Duration::from_secs(2);
 
     match candidate.engine_type {
-        EngineType::Vllm => {
+        EngineType::Vllm | EngineType::Infernix => {
             // GET /health -- 200 = healthy
             client
                 .get(format!("{}/health", candidate.endpoint))
@@ -632,6 +648,37 @@ async fn probe_engine(client: &reqwest::Client, candidate: &DetectedEngine) -> b
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn native_infernix_has_its_own_identity_and_public_model() {
+        let args = to_args(&[
+            "/bin/infernix-serve",
+            "weights.infernix",
+            "--model-id",
+            "public",
+            "--host",
+            "127.0.0.1",
+            "--port",
+            "18300",
+        ]);
+        assert_eq!(parse_model_from_args(&args).as_deref(), Some("public"));
+        let (_, kind, default) = ENGINE_BINARIES
+            .iter()
+            .find(|row| row.0 == "infernix-serve")
+            .unwrap();
+        assert_eq!(
+            parse_endpoint_from_args(&args, default).unwrap(),
+            "http://127.0.0.1:18300"
+        );
+        let adapter = crate::engines::create_adapter(
+            kind.clone(),
+            default.to_string(),
+            reqwest::Client::new(),
+            None,
+            None,
+        );
+        assert_eq!(adapter.engine_type().to_string(), "Infernix");
+    }
 
     fn to_args(parts: &[&str]) -> Vec<OsString> {
         parts.iter().map(OsString::from).collect()

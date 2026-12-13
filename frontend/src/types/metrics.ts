@@ -82,7 +82,7 @@ export interface NetworkMetrics {
 
 // --- LLM Engine Types (Phase 2) ---
 
-export type EngineType = 'Vllm'
+export type EngineType = 'Vllm' | 'Infernix'
 
 export type DeploymentMode = 'Docker' | 'Native'
 
@@ -147,6 +147,7 @@ export interface EngineMetrics {
   pp_lifetime: number | null
   /** Cumulative uncached (compute-path) prefill tokens since engine start. */
   pure_prefill_tokens: number | null
+  live_prefill_tps?: number
   /** Decode throughput (tok/s) for the most recently completed request. */
   last_req_tg: number | null
   swapped_requests: number | null

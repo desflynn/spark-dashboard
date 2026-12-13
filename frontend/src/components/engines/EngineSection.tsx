@@ -27,7 +27,7 @@ import type { EngineSnapshot, EngineType, DeploymentMode } from '@/types/metrics
 import type { InferenceRequest } from '@/types/events'
 
 /** Icon path per engine type. Files ship in `public/icons/`. */
-const ENGINE_ICON: Record<EngineType, string> = {
+const ENGINE_ICON: Partial<Record<EngineType, string>> = {
   Vllm: '/icons/vllm.svg',
 }
 
@@ -326,7 +326,7 @@ export function EngineSection({
         <CardContent className="py-8">
           <p className="text-zinc-100 text-center">No inference engines detected</p>
           <p className="text-zinc-500 text-sm text-center mt-2">
-            Start a vLLM inference engine and it will appear here automatically within seconds.
+            Start vLLM or Infernix and it will appear here automatically within seconds.
           </p>
         </CardContent>
       </Card>

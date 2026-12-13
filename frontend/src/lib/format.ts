@@ -147,6 +147,7 @@ export function formatGpuIndexes(indexes: number[]): string {
 export function engineDisplayName(engineType: EngineType): string {
   const names: Record<EngineType, string> = {
     Vllm: 'vLLM',
+    Infernix: 'Infernix',
   }
   return names[engineType]
 }

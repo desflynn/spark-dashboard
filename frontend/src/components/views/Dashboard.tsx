@@ -458,8 +458,11 @@ export function Dashboard({
   // cache-miss tokens ÷ seconds spent prefilling them. `pp_5min` is the
   // headline; `last_req_pp` is what the last completed request achieved
   // (persists across idle); `pp_lifetime` folds all requests. Live-during-
-  // prefill is not exposed by this vLLM build so we do not fake it — the
-  // sparkline traces completion samples pushed onto the ring.
+  // prefill comes from Infernix step counters; the sparkline and history
+  // keep their original completion-based semantics.
+  const livePp = isAll
+    ? running.reduce((sum, e) => sum + (e.metrics?.live_prefill_tps ?? 0), 0)
+    : activeEngine?.metrics?.live_prefill_tps ?? 0
   //
   // TG: decode counter DOES tick per step in this build, so live tok/s is
   // real and stays as the headline; `last_req_tg` adds a per-request view.
@@ -517,8 +520,8 @@ export function Dashboard({
       badgeColor: GOOD,
       title: 'Prompt processing',
       sub: 'uncached prefill · tokens/sec',
-      big: fmtOptional(ppMean),
-      big_sub: '5-min average',
+      big: fmtOptional(livePp > 0 ? livePp : ppMean),
+      big_sub: livePp > 0 ? 'Live prefill' : '5-min average',
       last_req: fmtOptional(ppLastReq),
       lifetime: fmtOptional(ppLifetime),
       total: ppTotal == null ? '—' : formatCompactTokens(ppTotal),

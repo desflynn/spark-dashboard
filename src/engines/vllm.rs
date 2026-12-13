@@ -98,6 +98,7 @@ fn format_tensor_type(params: &std::collections::HashMap<String, u64>) -> Option
 }
 
 pub struct VllmAdapter {
+    engine_type: EngineType,
     client: reqwest::Client,
     endpoint: String,
     /// Optional bearer token for auth-gated deployments (vLLM `--api-key`).
@@ -112,6 +113,7 @@ pub struct VllmAdapter {
     served_model: Option<String>,
     /// Previous generation_tokens_total counter reading for rate computation.
     prev_gen_tokens: Mutex<Option<(f64, Instant)>>,
+    prev_live_prefill: Mutex<Option<(f64, Instant)>>,
     /// Previous scrape's paired prefill histogram snapshot. Used to detect
     /// request completions (pt_count increment) and derive their uncached
     /// prefill rate.
@@ -160,17 +162,20 @@ fn counter_rate(current: f64, previous: f64, elapsed: Duration) -> (Option<f64>,
 
 impl VllmAdapter {
     pub fn new(
+        engine_type: EngineType,
         client: reqwest::Client,
         endpoint: String,
         served_model: Option<String>,
         api_key: Option<String>,
     ) -> Self {
         Self {
+            engine_type,
             client,
             endpoint,
             api_key,
             served_model,
             prev_gen_tokens: Mutex::new(None),
+            prev_live_prefill: Mutex::new(None),
             prev_prefill: Mutex::new(None),
             prev_decode: Mutex::new(None),
             pp_ring: Mutex::new(VecDeque::new()),
@@ -386,7 +391,7 @@ struct HfQuantizationConfig {
 #[async_trait]
 impl EngineAdapter for VllmAdapter {
     fn engine_type(&self) -> EngineType {
-        EngineType::Vllm
+        self.engine_type.clone()
     }
 
     fn endpoint(&self) -> &str {
@@ -492,6 +497,7 @@ impl EngineAdapter for VllmAdapter {
         // depends on the previous reading before computing rates below.
         if warmup_out.just_transitioned {
             *self.prev_gen_tokens.lock().await = None;
+            *self.prev_live_prefill.lock().await = None;
             *self.prev_prefill.lock().await = None;
             *self.prev_decode.lock().await = None;
             self.pp_ring.lock().await.clear();
@@ -586,6 +592,15 @@ impl EngineAdapter for VllmAdapter {
                 *prev_lock = Some((val, now));
             }
             rate
+        };
+
+        let live_prefill_tps = if let Some(&value) = raw.counters.get("infernix_prefill_tokens_total") {
+            let mut last = self.prev_live_prefill.lock().await;
+            last.replace((value, now)).and_then(|(old, at)| {
+                counter_rate(value, old, now.duration_since(at)).0
+            })
+        } else {
+            None
         };
 
         // Total prompt tokens (kept for the "Total (incl. cache)" cell).
@@ -997,6 +1012,7 @@ impl EngineAdapter for VllmAdapter {
         // populated so the UI keeps showing live engine state during warmup.
         let blank = warming_up;
         Some(EngineMetrics {
+            live_prefill_tps: if blank { None } else { live_prefill_tps },
             tokens_per_sec: if blank { None } else { tokens_per_sec },
             tokens_per_sec_interval_ms: if blank {
                 None

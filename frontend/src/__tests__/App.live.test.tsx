@@ -53,26 +53,25 @@ describe('App live status', () => {
 
   it('shows the deployed engines in display order without changing their identities', () => {
     const engines = [
-      engine(18316, '/checkpoint'),
-      engine(18312, '/checkpoint'),
-      engine(18314, null),
-      engine(18300, '/home/des/scratch/seat0u-model'),
+      engine(18318, '/checkpoint'),
+      { ...engine(18300, 'qwen4-35b-a3b-20261204-011-draft-lmhead8'), engine_type: 'Infernix' as const,
+        deployment_mode: 'Native' as const, endpoint: 'http://127.0.0.1:18300' },
     ]
     state.metrics = { engines } as MetricsSnapshot
     render(<App />)
     const header = screen.getByRole('banner')
     expect(within(header).getAllByRole('button').map((button) => button.textContent)).toEqual([
-      'All · 4', 'Qwen 3.8 0Z2', 'Qwen 3.8 27B', 'Ornith', 'Decider',
+      'All · 2', 'Qwen4 35B A3B', 'Clef Flash',
     ])
-    for (const name of ['Qwen 3.8 0Z2', 'Qwen 3.8 27B', 'Ornith', 'Decider']) {
+    for (const name of ['Qwen4 35B A3B', 'Clef Flash']) {
       fireEvent.click(within(header).getByRole('button', { name }))
       expect(within(header).getAllByText(name)).toHaveLength(2)
     }
     expect(engines.map((engine) => engine.endpoint)).toEqual([
-      'http://localhost:18316', 'http://localhost:18312', 'http://localhost:18314', 'http://localhost:18300',
+      'http://localhost:18318', 'http://127.0.0.1:18300',
     ])
     expect(engines.map((engine) => engine.model?.name ?? null)).toEqual([
-      '/checkpoint', '/checkpoint', null, '/home/des/scratch/seat0u-model',
+      '/checkpoint', 'qwen4-35b-a3b-20261204-011-draft-lmhead8',
     ])
   })
 

@@ -17,6 +17,7 @@ use tokio::sync::RwLock;
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize, PartialEq, Eq, Hash)]
 pub enum EngineType {
     Vllm,
+    Infernix,
 }
 
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize, PartialEq, Eq, Hash)]
@@ -29,6 +30,7 @@ impl std::fmt::Display for EngineType {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             EngineType::Vllm => write!(f, "vLLM"),
+            EngineType::Infernix => write!(f, "Infernix"),
         }
     }
 }
@@ -126,6 +128,9 @@ pub struct EngineMetrics {
     /// Cumulative uncached (compute-path) prefill tokens since engine start.
     /// Equal to `prompt_tokens_by_source_total{source="local_compute"}`.
     pub pure_prefill_tokens: Option<u64>,
+    /// Per-poll rate from computed prefill steps, independent of settled requests.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub live_prefill_tps: Option<f64>,
     /// Decode throughput (tok/s) for the MOST RECENTLY completed request,
     /// derived from paired `vllm:request_generation_tokens_sum` /
     /// `vllm:request_decode_time_seconds_sum` deltas.
@@ -476,8 +481,8 @@ pub fn create_adapter(
     api_key: Option<String>,
 ) -> Box<dyn EngineAdapter> {
     match engine_type {
-        EngineType::Vllm => Box::new(vllm::VllmAdapter::new(
-            client, endpoint, model_hint, api_key,
+        EngineType::Vllm | EngineType::Infernix => Box::new(vllm::VllmAdapter::new(
+            engine_type, client, endpoint, model_hint, api_key,
         )),
     }
 }

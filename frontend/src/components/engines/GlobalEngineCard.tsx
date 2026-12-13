@@ -76,7 +76,7 @@ export function GlobalEngineCard({ snapshot, latencyMode = 'avg' }: GlobalEngine
         <RunningCountCard count={0} />
         <p className="text-sm text-zinc-500">
           {total_count === 0
-            ? 'No inference engines detected. Start vLLM and it will appear here automatically.'
+            ? 'No inference engines detected. Start vLLM or Infernix and it will appear here automatically.'
             : 'No engines are currently running. Waiting for inference servers to come online.'}
         </p>
       </div>
