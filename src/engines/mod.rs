@@ -396,11 +396,15 @@ fn clear_stale_pids(
     engine_map: &mut HashMap<(EngineType, String), EngineState>,
     detected_keys: &std::collections::HashSet<(EngineType, String)>,
 ) {
-    for (key, state) in engine_map.iter_mut() {
-        if !detected_keys.contains(key) {
-            state.pids.clear();
+    engine_map.retain(|key, state| {
+        if detected_keys.contains(key) {
+            return true;
         }
-    }
+        state.pids.clear();
+        // A healthy replacement on the same socket would otherwise keep the old
+        // adapter alive indefinitely, polling and counting every request twice.
+        !detected_keys.iter().any(|(_, endpoint)| endpoint == &key.1)
+    });
 }
 
 // ---------------------------------------------------------------------------
@@ -788,6 +792,19 @@ mod tests {
         let r =
             ApiKeyResolver::from_pairs(&["http://a:8000".into()], &["".into()], Some("".into()));
         assert_eq!(r.resolve("http://a:8000"), None);
+    }
+
+    #[test]
+    fn detected_infernix_supersedes_stale_vllm_override() {
+        let url = "http://127.0.0.1:18300".to_string();
+        let live = (EngineType::Infernix, url.clone());
+        let mut map = HashMap::from([
+            ((EngineType::Vllm, url), state()),
+            (live.clone(), state()),
+        ]);
+        clear_stale_pids(&mut map, &std::collections::HashSet::from([live.clone()]));
+        assert_eq!(map.len(), 1);
+        assert!(map.contains_key(&live));
     }
 
     #[test]
